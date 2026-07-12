@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["chess-core", "chess-cli", "chess-ui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["Damien Flury"]
+license = "MIT"
+
+# The engine is fast enough for interactive play even unoptimised, but perft
+# (the move-generation test suite) benefits greatly from optimisation.
+[profile.dev.package.chess-core]
+opt-level = 3
+
+[profile.release]
+lto = true

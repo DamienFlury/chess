@@ -1,0 +1,19 @@
+[package]
+name = "chess-ui"
+description = "Play chess in a Dioxus UI"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+chess-core = { path = "../chess-core" }
+dioxus = { version = "0.6" }
+
+# The same code runs in the browser (via `dx serve`) or as a native desktop
+# window (`--no-default-features --features desktop`, which needs the system
+# WebView libraries — WebKitGTK on Linux).
+[features]
+default = ["web"]
+web = ["dioxus/web"]
+desktop = ["dioxus/desktop"]

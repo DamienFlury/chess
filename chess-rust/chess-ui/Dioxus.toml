@@ -1,0 +1,5 @@
+[application]
+name = "chess-ui"
+
+[web.app]
+title = "Chess"
