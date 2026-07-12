@@ -1,0 +1,10 @@
+[package]
+name = "chess-cli"
+description = "Play chess in the terminal"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+chess-core = { path = "../chess-core" }

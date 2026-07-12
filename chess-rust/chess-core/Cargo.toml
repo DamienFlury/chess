@@ -1,0 +1,10 @@
+[package]
+name = "chess-core"
+description = "A dependency-free chess rules engine built on bitboards"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+# Intentionally empty: the rules of chess need nothing but the standard library.
