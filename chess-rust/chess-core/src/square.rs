@@ -58,6 +58,7 @@ impl File {
 
     /// The file with the given index. Panics if `index >= 8`.
     pub const fn from_index(index: usize) -> File {
+        assert!(index < 8);
         File::ALL[index]
     }
 
@@ -117,6 +118,7 @@ impl Rank {
 
     /// The rank with the given index. Panics if `index >= 8`.
     pub const fn from_index(index: usize) -> Rank {
+        assert!(index < 8);
         Rank::ALL[index]
     }
 
@@ -198,6 +200,11 @@ impl Square {
     /// Iterates over all 64 squares in index order (`a1`, `b1`, …, `h8`).
     pub fn all() -> impl Iterator<Item = Square> {
         (0..Square::COUNT).map(Square::from_index)
+    }
+
+    /// Whether this is a light square (`h1` is light, `a1` is dark).
+    pub const fn is_light(self) -> bool {
+        (self.file().index() + self.rank().index()) % 2 == 1
     }
 }
 

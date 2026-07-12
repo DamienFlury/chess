@@ -108,6 +108,18 @@ enum Direction {
 impl Direction {
     const COUNT: usize = 8;
 
+    /// All eight directions, in declaration (discriminant) order.
+    const ALL: [Direction; 8] = [
+        Direction::North,
+        Direction::NorthEast,
+        Direction::East,
+        Direction::SouthEast,
+        Direction::South,
+        Direction::SouthWest,
+        Direction::West,
+        Direction::NorthWest,
+    ];
+
     /// The `(file, rank)` step this direction takes per square.
     const fn step(self) -> (i8, i8) {
         match self {
@@ -222,21 +234,10 @@ const fn build_leaper_table(offsets: &[(i8, i8)]) -> [Bitboard; Square::COUNT] {
 /// Builds the full ray from each square in each direction, excluding the
 /// starting square itself.
 const fn build_rays() -> [[Bitboard; Square::COUNT]; Direction::COUNT] {
-    // Must match the discriminant order of `Direction`.
-    let steps = [
-        Direction::North.step(),
-        Direction::NorthEast.step(),
-        Direction::East.step(),
-        Direction::SouthEast.step(),
-        Direction::South.step(),
-        Direction::SouthWest.step(),
-        Direction::West.step(),
-        Direction::NorthWest.step(),
-    ];
     let mut table = [[Bitboard::EMPTY; Square::COUNT]; Direction::COUNT];
     let mut direction = 0;
     while direction < Direction::COUNT {
-        let (file_step, rank_step) = steps[direction];
+        let (file_step, rank_step) = Direction::ALL[direction].step();
         let mut square = 0;
         while square < Square::COUNT {
             let mut bits = 0u64;

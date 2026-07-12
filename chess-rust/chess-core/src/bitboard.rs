@@ -109,6 +109,15 @@ impl Bitboard {
             Some(Square::from_index(63 - self.0.leading_zeros() as usize))
         }
     }
+
+    /// Removes the square with the lowest index from the set and returns it.
+    ///
+    /// `bits & (bits - 1)` clears exactly the least-significant set bit.
+    pub fn pop_first(&mut self) -> Option<Square> {
+        let square = self.first()?;
+        self.0 &= self.0 - 1;
+        Some(square)
+    }
 }
 
 impl BitAnd for Bitboard {
@@ -172,17 +181,14 @@ impl IntoIterator for Bitboard {
 
 /// Iterator over the squares of a [`Bitboard`], in ascending index order.
 ///
-/// Each step pops the least-significant set bit: `bits & (bits - 1)` clears
-/// exactly that bit.
+/// Each step pops the lowest square via [`Bitboard::pop_first`].
 pub struct Squares(Bitboard);
 
 impl Iterator for Squares {
     type Item = Square;
 
     fn next(&mut self) -> Option<Square> {
-        let square = self.0.first()?;
-        self.0 .0 &= self.0 .0 - 1;
-        Some(square)
+        self.0.pop_first()
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -252,6 +258,24 @@ mod tests {
         assert_eq!(board.first(), Some(Square::B2));
         assert_eq!(board.last(), Some(Square::G7));
         assert_eq!(Bitboard::EMPTY.first(), None);
+    }
+
+    #[test]
+    fn pop_first_removes_squares_in_ascending_order() {
+        let mut board = Bitboard::from_square(Square::C3)
+            | Bitboard::from_square(Square::A1)
+            | Bitboard::from_square(Square::H8);
+        assert_eq!(board.pop_first(), Some(Square::A1));
+        assert_eq!(board.pop_first(), Some(Square::C3));
+        assert_eq!(board.pop_first(), Some(Square::H8));
+        assert_eq!(board.pop_first(), None);
+    }
+
+    #[test]
+    fn light_squares_bitboard_agrees_with_is_light() {
+        for square in Square::all() {
+            assert_eq!(Bitboard::LIGHT_SQUARES.contains(square), square.is_light());
+        }
     }
 
     #[test]

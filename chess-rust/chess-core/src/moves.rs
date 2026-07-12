@@ -25,11 +25,11 @@ pub enum MoveKind {
     EnPassant,
     /// Castling; the king moves two squares and the rook jumps over it.
     Castle(CastleSide),
-    /// A pawn reaching the last rank and turning into `piece`
+    /// A pawn reaching the last rank and turning into `promotes_to`
     /// (knight, bishop, rook, or queen), possibly capturing as it does.
     Promotion {
         /// The kind the pawn promotes to.
-        piece: PieceKind,
+        promotes_to: PieceKind,
         /// Whether the promotion is also a capture.
         capture: bool,
     },
@@ -38,9 +38,10 @@ pub enum MoveKind {
 /// A single chess move.
 ///
 /// Moves only make sense relative to the position they were generated from;
-/// applying a move to any other position is a logic error. Clients should
-/// obtain moves from [`crate::position::Position::legal_moves`] (or the
-/// parsing helpers) rather than construct them by hand.
+/// applying a move to any other position is a logic error. The fields are
+/// public so clients can pattern-match and destructure a move; constructing
+/// one by hand, however, bypasses all validation, so moves should come from
+/// [`crate::position::Position::legal_moves`] or the parsing helpers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Move {
     /// The square the moving piece starts on.
@@ -65,7 +66,7 @@ impl Move {
     /// The piece kind a promoting pawn turns into, if this is a promotion.
     pub const fn promotion(self) -> Option<PieceKind> {
         match self.kind {
-            MoveKind::Promotion { piece, .. } => Some(piece),
+            MoveKind::Promotion { promotes_to, .. } => Some(promotes_to),
             _ => None,
         }
     }
@@ -101,7 +102,7 @@ mod tests {
             from: Square::E7,
             to: Square::E8,
             kind: MoveKind::Promotion {
-                piece: PieceKind::Queen,
+                promotes_to: PieceKind::Queen,
                 capture: false,
             },
         };

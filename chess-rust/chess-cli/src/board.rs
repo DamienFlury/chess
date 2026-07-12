@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use chess_core::{Color, File, Move, Piece, Position, Rank, Square};
+use chess_core::{Color, File, Move, Position, Rank, Square};
 
 /// ANSI escape prefix.
 const ESC: &str = "\x1b[";
@@ -13,8 +13,9 @@ mod palette {
     pub const LIGHT_SQUARE: u8 = 180;
     /// Dark squares: a muted brown.
     pub const DARK_SQUARE: u8 = 94;
-    /// The endpoints of the move just played, on light and dark squares.
+    /// A light square that was an endpoint of the move just played.
     pub const LIGHT_SQUARE_HIGHLIGHT: u8 = 186;
+    /// A dark square that was an endpoint of the move just played.
     pub const DARK_SQUARE_HIGHLIGHT: u8 = 100;
     /// White pieces.
     pub const WHITE_PIECE: u8 = 231;
@@ -41,7 +42,7 @@ pub fn render(position: &Position, last_move: Option<Move>) -> String {
                     write!(
                         out,
                         "{ESC}38;5;{foreground}m{ESC}48;5;{background}m{} ",
-                        symbol(piece)
+                        piece.filled_symbol()
                     )
                     .unwrap();
                 }
@@ -57,7 +58,7 @@ pub fn render(position: &Position, last_move: Option<Move>) -> String {
 /// The background colour for a square, brightened if it was an endpoint of
 /// the last move.
 fn background_for(square: Square, last_move: Option<Move>) -> u8 {
-    let is_light = (square.file().index() + square.rank().index()) % 2 == 1;
+    let is_light = square.is_light();
     let is_highlighted = last_move.is_some_and(|mv| mv.from == square || mv.to == square);
     match (is_light, is_highlighted) {
         (true, false) => palette::LIGHT_SQUARE,
@@ -65,12 +66,4 @@ fn background_for(square: Square, last_move: Option<Move>) -> u8 {
         (false, false) => palette::DARK_SQUARE,
         (false, true) => palette::DARK_SQUARE_HIGHLIGHT,
     }
-}
-
-/// The glyph for a piece. Both colours use the *filled* symbol set and are
-/// told apart by foreground colour: the outlined "white" glyphs (♘) render
-/// inconsistently across terminal fonts, while the filled ones (♞) are solid
-/// everywhere.
-fn symbol(piece: Piece) -> char {
-    Piece::new(Color::Black, piece.kind).unicode_symbol()
 }

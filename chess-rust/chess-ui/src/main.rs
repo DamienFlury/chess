@@ -8,18 +8,25 @@
 //! * `pending_promotion` — a move awaiting a piece choice from the
 //!   promotion dialog.
 
-use chess_core::{Color, Game, GameStatus, Move, Piece, PieceKind, Square};
+use chess_core::{Color, File, Game, GameStatus, Move, Piece, PieceKind, Rank, Square};
 use dioxus::prelude::*;
 
 fn main() {
     dioxus::launch(App);
 }
 
+/// A move awaiting the player's choice of promotion piece.
+#[derive(Clone, Copy, PartialEq)]
+struct PendingPromotion {
+    from: Square,
+    to: Square,
+}
+
 #[component]
 fn App() -> Element {
     let game = use_signal(Game::new);
     let selected = use_signal(|| None::<Square>);
-    let pending_promotion = use_signal(|| None::<(Square, Square)>);
+    let pending_promotion = use_signal(|| None::<PendingPromotion>);
     let flipped = use_signal(|| false);
 
     rsx! {
@@ -46,7 +53,7 @@ fn App() -> Element {
 fn Board(
     game: Signal<Game>,
     selected: Signal<Option<Square>>,
-    pending_promotion: Signal<Option<(Square, Square)>>,
+    pending_promotion: Signal<Option<PendingPromotion>>,
     flipped: Signal<bool>,
 ) -> Element {
     let position = *game.read().position();
@@ -75,16 +82,12 @@ fn Board(
 
         // Second click: try to move the selected piece there.
         if let Some(from) = selected() {
-            let candidates: Vec<Move> = position
-                .legal_moves()
-                .into_iter()
-                .filter(|mv| mv.from == from && mv.to == square)
-                .collect();
+            let candidates = position.moves_between(from, square);
             match candidates.first() {
                 Some(mv) if mv.promotion().is_some() => {
                     // Four moves differ only in the promotion piece;
                     // let the player pick before playing anything.
-                    pending_promotion.set(Some((from, square)));
+                    pending_promotion.set(Some(PendingPromotion { from, to: square }));
                     return;
                 }
                 Some(&mv) => {
@@ -128,7 +131,7 @@ fn Board(
                     }
                 }
             }
-            if let Some((from, to)) = pending_promotion() {
+            if let Some(PendingPromotion { from, to }) = pending_promotion() {
                 PromotionDialog { game, pending_promotion, from, to }
             }
         }
@@ -148,18 +151,14 @@ fn SquareView(
     flipped: bool,
     on_click: EventHandler<Square>,
 ) -> Element {
-    let shade = if (square.file().index() + square.rank().index()) % 2 == 1 {
-        "light"
-    } else {
-        "dark"
-    };
+    let shade = if square.is_light() { "light" } else { "dark" };
 
     // Board-edge coordinate labels, lichess style: rank digits down the left
     // display column, file letters along the bottom display row.
     let (left_file, bottom_rank) = if flipped {
-        (chess_core::File::H, chess_core::Rank::R8)
+        (File::H, Rank::R8)
     } else {
-        (chess_core::File::A, chess_core::Rank::R1)
+        (File::A, Rank::R1)
     };
 
     rsx! {
@@ -178,7 +177,7 @@ fn SquareView(
             if let Some(piece) = piece {
                 span {
                     class: if piece.color == Color::White { "piece white" } else { "piece black" },
-                    {glyph(piece).to_string()}
+                    {piece.filled_symbol().to_string()}
                 }
             }
             if capture_hint {
@@ -194,7 +193,7 @@ fn SquareView(
 #[component]
 fn PromotionDialog(
     game: Signal<Game>,
-    pending_promotion: Signal<Option<(Square, Square)>>,
+    pending_promotion: Signal<Option<PendingPromotion>>,
     from: Square,
     to: Square,
 ) -> Element {
@@ -221,7 +220,7 @@ fn PromotionDialog(
                         },
                         span {
                             class: if color == Color::White { "piece white" } else { "piece black" },
-                            {glyph(Piece::new(color, kind)).to_string()}
+                            {Piece::new(color, kind).filled_symbol().to_string()}
                         }
                     }
                 }
@@ -235,7 +234,7 @@ fn PromotionDialog(
 fn SidePanel(
     game: Signal<Game>,
     selected: Signal<Option<Square>>,
-    pending_promotion: Signal<Option<(Square, Square)>>,
+    pending_promotion: Signal<Option<PendingPromotion>>,
     flipped: Signal<bool>,
 ) -> Element {
     let mut reset_transient_state = move || {
@@ -289,11 +288,11 @@ fn SidePanel(
 /// The squares of the board in display order: `flipped` puts h1, not a8, at
 /// the top left, showing the board from Black's seat.
 fn display_rows(flipped: bool) -> Vec<Vec<Square>> {
-    let mut rows: Vec<Vec<Square>> = chess_core::Rank::ALL
+    let mut rows: Vec<Vec<Square>> = Rank::ALL
         .iter()
         .rev()
         .map(|&rank| {
-            chess_core::File::ALL
+            File::ALL
                 .into_iter()
                 .map(|file| Square::new(file, rank))
                 .collect()
@@ -339,11 +338,4 @@ fn san_rounds(game: &Game) -> Vec<(u32, String, Option<String>)> {
         }
     }
     rounds
-}
-
-/// Every piece is drawn with the *filled* glyph set and coloured with CSS —
-/// the outlined "white" codepoints (♘) look thin and inconsistent next to
-/// the filled ones at large sizes.
-fn glyph(piece: Piece) -> char {
-    Piece::new(Color::Black, piece.kind).unicode_symbol()
 }

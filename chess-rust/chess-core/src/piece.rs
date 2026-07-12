@@ -196,6 +196,16 @@ impl Piece {
             (Color::Black, PieceKind::King) => '♚',
         }
     }
+
+    /// The *filled* variant of the piece's symbol regardless of colour
+    /// (`♟ ♞ ♝ ♜ ♛ ♚`), for renderers that colour the glyph themselves.
+    ///
+    /// The outlined "white" codepoints (`♘`) render thin and inconsistently
+    /// in many fonts, so user interfaces usually draw the filled set for
+    /// both sides and distinguish the colours another way.
+    pub const fn filled_symbol(self) -> char {
+        Piece::new(Color::Black, self.kind).unicode_symbol()
+    }
 }
 
 #[cfg(test)]

@@ -42,21 +42,33 @@ impl Position {
         moves
     }
 
-    /// The legal move with the given endpoints, if there is one.
+    /// The legal moves from `from` to `to`.
     ///
-    /// This is the natural entry point for user interfaces: a click or a
-    /// coordinate string gives `from` and `to`, and the position knows which
-    /// move that is. `promotion` disambiguates the four possible promotions
-    /// and must be `None` for everything else.
+    /// There is at most one such move, except for a promoting pawn, where the
+    /// four piece choices appear as four moves. This is the natural entry
+    /// point when a piece is dropped on a square: an empty result means the
+    /// move is illegal; more than one means "ask which piece".
+    pub fn moves_between(&self, from: Square, to: Square) -> Vec<Move> {
+        self.legal_moves()
+            .into_iter()
+            .filter(|mv| mv.from == from && mv.to == to)
+            .collect()
+    }
+
+    /// The legal move with the given endpoints and promotion choice, if any.
+    ///
+    /// A thin filter over [`moves_between`](Self::moves_between): `promotion`
+    /// selects among the four promotion moves and must be `None` for
+    /// everything else.
     pub fn find_move(
         &self,
         from: Square,
         to: Square,
         promotion: Option<PieceKind>,
     ) -> Option<Move> {
-        self.legal_moves()
+        self.moves_between(from, to)
             .into_iter()
-            .find(|mv| mv.from == from && mv.to == to && mv.promotion() == promotion)
+            .find(|mv| mv.promotion() == promotion)
     }
 
     /// Whether playing `mv` leaves the mover's own king out of check.
@@ -144,12 +156,16 @@ impl Position {
         ] {
             for from in self.pieces(us, kind) {
                 for to in attacks::piece(kind, from, occupied) & !ours {
-                    let kind = if enemy.contains(to) {
+                    let move_kind = if enemy.contains(to) {
                         MoveKind::Capture
                     } else {
                         MoveKind::Quiet
                     };
-                    moves.push(Move { from, to, kind });
+                    moves.push(Move {
+                        from,
+                        to,
+                        kind: move_kind,
+                    });
                 }
             }
         }
@@ -178,9 +194,9 @@ impl Position {
             let rook_from = Square::new(side.rook_file(), rank);
 
             let path_is_clear =
-                between(king_from, rook_from).all(|square| !occupied.contains(square));
+                strictly_between(king_from, rook_from).all(|square| !occupied.contains(square));
             let king_walk_is_safe =
-                between_inclusive(king_from, king_to).all(|square| !self.is_attacked(square, them));
+                span(king_from, king_to).all(|square| !self.is_attacked(square, them));
 
             if path_is_clear && king_walk_is_safe {
                 moves.push(Move {
@@ -193,20 +209,17 @@ impl Position {
     }
 }
 
-/// The squares strictly between two squares on the same rank.
-fn between(a: Square, b: Square) -> impl Iterator<Item = Square> {
-    let rank = a.rank();
-    let (low, high) = if a.file() <= b.file() { (a, b) } else { (b, a) };
-    (low.file().index() + 1..high.file().index())
-        .map(move |file| Square::new(File::from_index(file), rank))
-}
-
-/// The squares from `a` to `b` on the same rank, both endpoints included.
-fn between_inclusive(a: Square, b: Square) -> impl Iterator<Item = Square> {
+/// The squares from `a` to `b` along their shared rank, endpoints included.
+fn span(a: Square, b: Square) -> impl Iterator<Item = Square> {
     let rank = a.rank();
     let (low, high) = if a.file() <= b.file() { (a, b) } else { (b, a) };
     (low.file().index()..=high.file().index())
         .map(move |file| Square::new(File::from_index(file), rank))
+}
+
+/// The squares strictly between `a` and `b` along their shared rank.
+fn strictly_between(a: Square, b: Square) -> impl Iterator<Item = Square> {
+    span(a, b).filter(move |&square| square != a && square != b)
 }
 
 /// Pushes a pawn move onto `moves`, expanding it into all four promotions if
@@ -219,11 +232,14 @@ fn push_pawn_move(
     promotion_rank: Rank,
 ) {
     if to.rank() == promotion_rank {
-        for piece in PieceKind::PROMOTION_TARGETS {
+        for promotes_to in PieceKind::PROMOTION_TARGETS {
             moves.push(Move {
                 from,
                 to,
-                kind: MoveKind::Promotion { piece, capture },
+                kind: MoveKind::Promotion {
+                    promotes_to,
+                    capture,
+                },
             });
         }
     } else {
@@ -302,5 +318,14 @@ mod tests {
             .collect();
         assert_eq!(promotions.len(), 4);
         assert!(promotions.iter().all(|mv| mv.promotion().is_some()));
+    }
+
+    #[test]
+    fn moves_between_expands_promotions_and_rejects_illegal_targets() {
+        let position: Position = "8/P6k/8/8/8/8/8/K7 w - - 0 1".parse().unwrap();
+        let promotions = position.moves_between(Square::A7, Square::A8);
+        assert_eq!(promotions.len(), 4);
+        assert!(promotions.iter().all(|mv| mv.promotion().is_some()));
+        assert!(position.moves_between(Square::A7, Square::B8).is_empty());
     }
 }

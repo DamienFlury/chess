@@ -21,7 +21,8 @@ impl Position {
     /// Formats `mv` — which must be legal in this position — in SAN,
     /// including `+`/`#` marks, e.g. `exd5`, `Nbd7`, `O-O`, `e8=Q#`.
     pub fn to_san(&self, mv: Move) -> String {
-        let mut san = self.san_body(mv);
+        let legal = self.legal_moves();
+        let mut san = self.san_body(mv, &legal);
 
         // A trailing mark shows whether the move gives check or mate.
         let after = self.make(mv);
@@ -42,13 +43,18 @@ impl Position {
     /// legal move in this position — including ambiguous strings like `Nd2`
     /// when two knights can reach `d2` (SAN requires `Nbd2` or `Nfd2`).
     pub fn parse_san(&self, text: &str) -> Option<Move> {
-        let text = text
-            .trim()
-            .trim_end_matches(['+', '#', '!', '?'])
-            .replace('0', "O"); // accept 0-0 for O-O
-        self.legal_moves()
-            .into_iter()
-            .find(|&mv| self.san_body(mv) == text)
+        let text = text.trim().trim_end_matches(['+', '#', '!', '?']);
+        // Zeros are tolerated instead of Os, but only for castling.
+        let text = match text {
+            "0-0" => "O-O",
+            "0-0-0" => "O-O-O",
+            other => other,
+        };
+        let legal = self.legal_moves();
+        legal
+            .iter()
+            .copied()
+            .find(|&mv| self.san_body(mv, &legal) == text)
     }
 
     /// Parses a move in UCI coordinate notation (`e2e4`, `e7e8q`), if it
@@ -75,7 +81,7 @@ impl Position {
     }
 
     /// The SAN of `mv` without check or mate marks.
-    fn san_body(&self, mv: Move) -> String {
+    fn san_body(&self, mv: Move, legal: &[Move]) -> String {
         match mv.kind {
             MoveKind::Castle(CastleSide::Kingside) => return "O-O".to_string(),
             MoveKind::Castle(CastleSide::Queenside) => return "O-O-O".to_string(),
@@ -94,7 +100,7 @@ impl Position {
             }
         } else {
             san.push(piece.kind.letter());
-            san.push_str(&self.disambiguation(mv, piece.kind));
+            san.push_str(&self.disambiguation(mv, piece.kind, legal));
         }
         if mv.is_capture() {
             san.push('x');
@@ -110,10 +116,9 @@ impl Position {
     /// The disambiguation needed after a piece letter: nothing if only one
     /// piece of this kind can reach the destination, otherwise the origin
     /// file if that settles it, else the origin rank, else both ("Qh4e1").
-    fn disambiguation(&self, mv: Move, kind: PieceKind) -> String {
-        let rivals: Vec<Square> = self
-            .legal_moves()
-            .into_iter()
+    fn disambiguation(&self, mv: Move, kind: PieceKind, legal: &[Move]) -> String {
+        let rivals: Vec<Square> = legal
+            .iter()
             .filter(|other| {
                 other.to == mv.to
                     && other.from != mv.from

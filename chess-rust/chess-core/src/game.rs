@@ -235,6 +235,8 @@ impl Default for Game {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::moves::MoveKind;
+    use crate::square::Square;
 
     fn play_san(game: &mut Game, san: &str) {
         let mv = game
@@ -331,9 +333,9 @@ mod tests {
     fn illegal_moves_are_rejected() {
         let mut game = Game::new();
         let illegal = Move {
-            from: crate::square::Square::E2,
-            to: crate::square::Square::E5,
-            kind: crate::moves::MoveKind::Quiet,
+            from: Square::E2,
+            to: Square::E5,
+            kind: MoveKind::Quiet,
         };
         assert_eq!(game.play(illegal), Err(PlayError::IllegalMove));
     }

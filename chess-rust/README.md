@@ -9,7 +9,7 @@ book, not a player.
 ```
 chess-rust/
 ├── chess-core/   the rules engine (no dependencies)
-├── chess-cli/    two-player chess in the terminal (no dependencies)
+├── chess-cli/    two-player chess in the terminal (just chess-core and std)
 └── chess-ui/     point-and-click board in the browser or a window (Dioxus)
 ```
 
